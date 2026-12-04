@@ -1,0 +1,10 @@
+{
+  "draft_id": "lesson",
+  "revision_id": "score-1",
+  "rows": [
+    {"key": "C4", "pitch": 60, "part": "low"},
+    {"key": "E4", "pitch": 64, "part": "high"},
+    {"key": "G4", "pitch": 67, "part": "low"},
+    {"key": "C4-alt", "pitch": 60, "part": "high"}
+  ]
+}
