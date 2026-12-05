@@ -13,6 +13,7 @@ class TimelineEntry:
     part: str
     action_id: str
     reason: str | None
+    segment_no: int = 1
 
 
 def build_timeline(reconciliation: Reconciliation):

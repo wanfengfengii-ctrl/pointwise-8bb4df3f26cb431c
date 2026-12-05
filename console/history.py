@@ -1,11 +1,12 @@
 from dataclasses import asdict
 
 from console.evidence import encode_capture_fact, encode_lift_fact, encode_release_fact
-from console.keys import press_key, release_key
+from console.keys import list_pressed_touches, press_key, release_key
 from console.pedal import get_active_capture, press_pedal, release_pedal
 from console.store import console_transaction
 from protocol import Problem, decode, encode, text
 from score.catalog import get_revision
+from score.mapping import lookup_key
 from session.rounds import require_open_round
 
 
@@ -39,10 +40,28 @@ def _next_position(db, round_id):
         WHERE round_id = ?''', (round_id,)).fetchone()[0]
 
 
+def _solo_gate(db, binding, kind, key):
+    if binding.solo_low_key is None:
+        return
+    rows = db.execute('''SELECT request FROM console_actions WHERE round_id = ?''',
+                      (binding.round_id,))
+    kinds = [decode(row['request']) for row in rows]
+    demo_released = any(item['kind'] == 'release' and item['key'] == binding.solo_demo_key
+                        for item in kinds)
+    if kind == 'press' and demo_released:
+        raise Problem(409, 'solo_closed', 'Only a held low key may be released after the demo')
+    if kind == 'press' and key == binding.solo_demo_key and any(
+            item['kind'] == 'press' and item['key'] == binding.solo_demo_key for item in kinds):
+        raise Problem(409, 'solo_conflict', 'The demonstration key is pressed only once')
+
+
 def _accept(db, binding, action_id, kind, key, ordinal):
     round_id = binding.round_id
+    solo = binding.solo_low_key is not None
     if kind == 'press':
         revision = get_revision(db, binding.revision_id)
+        lookup_key(revision.mapping, key)
+        _solo_gate(db, binding, kind, key)
         touch = press_key(db, round_id, revision.mapping, key, action_id, ordinal)
         return {'touch_id': touch.touch_id, 'key': key}, {
             'touch_id': touch.touch_id, 'key': key, 'at': touch.press_at,
@@ -50,7 +69,13 @@ def _accept(db, binding, action_id, kind, key, ordinal):
     if kind == 'release':
         touch = release_key(db, round_id, key)
         capture = get_active_capture(db, round_id)
-        return {'touch_id': touch.touch_id, 'key': key}, encode_release_fact(touch, ordinal, capture)
+        held_low = None
+        if solo and key == binding.solo_demo_key:
+            held = [item.touch_id for item in list_pressed_touches(db, round_id)
+                    if item.key == binding.solo_low_key]
+            held_low = held[-1] if held else None
+        return {'touch_id': touch.touch_id, 'key': key}, encode_release_fact(
+            touch, ordinal, capture, held_low=held_low)
     if kind == 'pedal_down':
         capture = press_pedal(db, round_id, action_id, ordinal)
         return {}, encode_capture_fact(capture)
@@ -77,7 +102,9 @@ def action(database, round_id, action_id, kind, key=None):
         ordinal = _next_position(db, round_id)
         metadata, fact = _accept(db, binding, action_id, kind, key, ordinal)
         result = {'round_id': round_id, 'action_id': action_id, 'kind': kind, **metadata}
-        delivery = {**asdict(binding), 'action_id': action_id, 'kind': kind, 'fact': fact}
+        delivery = {'round_id': round_id, 'console_id': binding.console_id,
+                    'revision_id': binding.revision_id, 'action_id': action_id,
+                    'kind': kind, 'fact': fact}
         db.execute('INSERT INTO console_actions VALUES (?, ?, ?, ?, ?, ?)', (
             round_id, action_id, ordinal, encode(request), encode(result), encode(delivery),
         ))

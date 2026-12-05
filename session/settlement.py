@@ -35,7 +35,9 @@ def close(database, round_id, close_id, fetch_snapshot):
             timeline = build_timeline(reconciliation)
             parts = summarize_parts(timeline, {item.part for item in revision.mapping.values()})
             result = seal_review(db, ReviewSheet(close_id, round_id, binding.console_id,
-                                                binding.revision_id, timeline, parts))
+                                                binding.revision_id, timeline, parts,
+                                                list(reconciliation.unheard_touches)),
+                                 solo=binding.solo_low_key is not None)
             mark_closed(db, round_id)
             return result
 

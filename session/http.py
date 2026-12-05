@@ -59,7 +59,7 @@ def serve_console(database, port, sound_url):
             return record_ready(db, **data)
 
     def begin(data):
-        fields(data, ('round_id', 'console_id', 'revision_id'))
+        fields(data, ('round_id', 'console_id', 'revision_id'), ('solo_demo',))
         return start(database, **data)
 
     def binding(data):
@@ -68,8 +68,13 @@ def serve_console(database, port, sound_url):
         with console_transaction(database) as db:
             fixed = get_binding(db, round_id)
             revision = get_revision(db, fixed.revision_id)
-            return {**asdict(fixed), 'state': get_round_state(db, round_id),
+            body = {'round_id': fixed.round_id, 'console_id': fixed.console_id,
+                    'revision_id': fixed.revision_id, 'state': get_round_state(db, round_id),
                     'mapping': asdict(revision)['mapping']}
+            if fixed.solo_low_key is not None:
+                body['solo_demo'] = {'low_key': fixed.solo_low_key,
+                                     'demo_key': fixed.solo_demo_key}
+            return body
 
     def accept(data):
         fields(data, ('round_id', 'action_id', 'kind'), ('key',))

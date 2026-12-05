@@ -3,6 +3,7 @@ import argparse
 from protocol import Problem, fields, json_call, local_url, make_server, text
 from sound.intake import deliver, initialize_intake, query
 from sound.receipts import initialize_receipts
+from sound.solo import initialize_solo
 from sound.store import initialize_sound_store
 from sound.sustain import initialize_sustain
 from sound.voices import initialize_voices
@@ -10,7 +11,7 @@ from sound.voices import initialize_voices
 
 def initialize_sound(database):
     initialize_sound_store(database, (initialize_intake, initialize_receipts,
-                                      initialize_voices, initialize_sustain))
+                                      initialize_voices, initialize_sustain, initialize_solo))
 
 
 def resolve_round_binding(console_url, round_id):
@@ -36,8 +37,8 @@ def serve_sound(database, port, console_url):
             round_id = text(data['round_id'], 'round_id')
             if 'action_id' in data:
                 text(data['action_id'], 'action_id')
-            resolve_round_binding(console_url, round_id)
-            return query(database, round_id, data.get('action_id'))
+            binding = resolve_round_binding(console_url, round_id)
+            return query(database, round_id, data.get('action_id'), binding)
         raise Problem(404, 'route_not_found', 'Unknown sound endpoint')
 
     return make_server(port, route)

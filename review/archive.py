@@ -1,4 +1,4 @@
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 
 from protocol import Problem, decode, encode
 from review.summary import PartSummary
@@ -13,6 +13,7 @@ class ReviewSheet:
     revision_id: str
     timeline: list[TimelineEntry]
     parts: list[PartSummary]
+    unheard_touches: list[str] = field(default_factory=list)
 
 
 def initialize_archive(db):
@@ -33,8 +34,12 @@ def claim_close_id(db, close_id, round_id):
         raise Problem(409, 'close_id_conflict', 'Close ID belongs to a different round')
 
 
-def seal_review(db, sheet):
+def seal_review(db, sheet, *, solo=False):
     result = asdict(sheet)
+    if not solo:
+        for entry in result['timeline']:
+            entry.pop('segment_no', None)
+        result.pop('unheard_touches', None)
     db.execute('INSERT INTO reviews VALUES (?, ?, ?)', (sheet.close_id, sheet.round_id, encode(result)))
     return result
 

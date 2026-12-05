@@ -15,5 +15,6 @@ def summarize_parts(timeline: list[TimelineEntry], configured_parts):
     for entry in timeline:
         # Reconciliation has paired every end with exactly one original start.
         if entry.kind == 'end':
-            totals[entry.part][entry.reason] += 1
+            counts = totals[entry.part]
+            counts[entry.reason] = counts.get(entry.reason, 0) + 1
     return [PartSummary(part, sum(counts.values()), counts) for part, counts in totals.items()]
